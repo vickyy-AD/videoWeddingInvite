@@ -22,7 +22,7 @@
   --ivory:            #FBF4E7;
   --cream:             #F6ECDA;
   --cream-deep:        #EFDEC0;
-  --beige:             #E4CBA0;
+  --beige:             #E4CBA0;  
   --gold:              #C7973C;
   --gold-light:        #EAC873;
   --gold-pale:         #F3DFA6;
@@ -523,6 +523,36 @@ button{ font-family:inherit; border:none; background:none; cursor:pointer; }
   opacity:0.85;
 }
 
+.video-buffer{
+  position:absolute; inset:0; z-index:4;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:12px;
+  background: rgba(28,15,9,0.55);
+  backdrop-filter: blur(3px);
+  color: var(--gold-pale);
+  font-family: var(--font-ui);
+  font-size:11px;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  transition: opacity .35s ease, visibility .35s ease;
+}
+.video-buffer.hidden{
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+.video-buffer .spinner{
+  width:34px; height:34px;
+  border: 2px solid rgba(234,200,115,0.25);
+  border-top-color: var(--gold-light);
+  border-radius:50%;
+  animation: spinLoader .8s linear infinite;
+}
+@keyframes spinLoader{
+  to{ transform: rotate(360deg); }
+}
+
 /* =========================================================
    8. SCREEN 3 — INVITATION DETAILS
 ========================================================= */
@@ -830,7 +860,7 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
         <h1 class="names-script" style="margin-top:0;">Balan</h1>
         <p class="tagline">With hearts full of joy, we invite you to celebrate the beginning of our forever</p>
         <div class="hero-date-badge">
-          <span class="date">23 June 2026</span>
+          <span class="date">13 Sep 2026</span>
           <span class="venue-mini">AGS Party Hall &middot; Chennai</span>
         </div>
         <button class="btn-premium" id="btn-open-invitation">
@@ -851,9 +881,13 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
     </div>
 
     <div class="player-shell" id="player-shell">
-      <video id="introVideo" class="video-placeholder" playsinline preload="metadata">
+      <video id="introVideo" class="video-placeholder" playsinline webkit-playsinline x5-playsinline preload="auto" poster="video-poster.jpg">
         <source src="invite.mp4" type="video/mp4">
       </video>
+      <div class="video-buffer" id="video-buffer">
+        <div class="spinner"></div>
+        <span>Preparing video…</span>
+      </div>
       <button class="play-btn" id="btn-play-video" aria-label="Play video">
         <i class="fa-solid fa-play"></i>
       </button>
@@ -885,7 +919,7 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
 
     <div class="invite-block" data-reveal>
       <div class="detail-card">
-        <p class="date-line">23 June 2026</p>
+        <p class="date-line">13 Sep 2026</p>
         <p class="time-line">6:30 in the evening</p>
         <div class="divider" style="margin:16px auto;"><span class="line"></span><span class="ornament">✦</span><span class="line"></span></div>
         <p class="venue">
@@ -970,7 +1004,7 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
         <div class="info-panel">
           <i class="fa-solid fa-phone"></i>
           <h4>RSVP &amp; Enquiries</h4>
-          <p>Kindly confirm your presence by 10 June 2026</p>
+          <p>Kindly confirm your presence by 10 Sep 2026</p>
           <p style="margin-top:10px;">
             <a href="tel:+919876543210"><i class="fa-solid fa-phone"></i> Archana: +91 98765 43210</a><br>
             <a href="tel:+919123456789" style="margin-top:6px;display:inline-block;"><i class="fa-solid fa-phone"></i> Balan: +91 91234 56789</a>
@@ -1087,9 +1121,12 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
   const introVideo = document.getElementById('introVideo');
   const loadingText = document.getElementById('video-loading-text');
   const playBtn = document.getElementById('btn-play-video');
+  const videoBuffer = document.getElementById('video-buffer');
   const progressFill = document.getElementById('video-progress');
   const currentTimeEl = document.getElementById('video-current');
   const durationEl = document.getElementById('video-duration');
+  let videoReady = false;
+  let pendingAutoplay = false;
 
   function revealScreen3(){
     Screens.go(Screens.video, Screens.invite);
@@ -1102,22 +1139,72 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
     return m + ':' + String(s).padStart(2, '0');
   }
 
+  function hideVideoBuffer(){
+    if(videoBuffer) videoBuffer.classList.add('hidden');
+  }
+
+  function showVideoBuffer(message){
+    if(!videoBuffer) return;
+    videoBuffer.classList.remove('hidden');
+    const label = videoBuffer.querySelector('span');
+    if(label && message) label.textContent = message;
+  }
+
+  function markVideoReady(){
+    videoReady = true;
+    hideVideoBuffer();
+    loadingText.textContent = pendingAutoplay ? 'Starting your love story…' : 'Ready to play';
+    if(pendingAutoplay) startIntroVideo();
+  }
+
+  function preloadIntroVideo(){
+    if(!introVideo) return;
+    introVideo.preload = 'auto';
+    introVideo.load();
+  }
+
   function startIntroVideo(){
     if(!introVideo) return;
+
+    if(!videoReady){
+      pendingAutoplay = true;
+      showVideoBuffer('Buffering video…');
+      loadingText.textContent = 'Preparing your cinematic moment…';
+      return;
+    }
+
+    pendingAutoplay = false;
+    showVideoBuffer('Starting…');
+
     introVideo.play().then(function(){
+      hideVideoBuffer();
       playBtn.style.display = 'none';
       loadingText.textContent = 'Playing your love story…';
     }).catch(function(){
+      hideVideoBuffer();
       playBtn.style.display = 'flex';
       loadingText.textContent = 'Tap play to begin the story…';
     });
   }
 
   if(introVideo){
-    loadingText.textContent = 'Your cinematic moment is loading…';
+    loadingText.textContent = 'Preloading your cinematic moment…';
+    preloadIntroVideo();
 
     introVideo.addEventListener('loadedmetadata', function(){
       durationEl.textContent = formatTime(introVideo.duration);
+    });
+
+    introVideo.addEventListener('canplaythrough', markVideoReady, { once:true });
+
+    introVideo.addEventListener('progress', function(){
+      if(videoReady || !introVideo.buffered.length || !introVideo.duration) return;
+      const bufferedEnd = introVideo.buffered.end(introVideo.buffered.length - 1);
+      if(bufferedEnd >= introVideo.duration * 0.35) markVideoReady();
+    });
+
+    introVideo.addEventListener('waiting', function(){
+      if(!introVideo.paused) showVideoBuffer('Buffering…');
     });
 
     introVideo.addEventListener('timeupdate', function(){
@@ -1128,6 +1215,7 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
     });
 
     introVideo.addEventListener('playing', function(){
+      hideVideoBuffer();
       playBtn.style.display = 'none';
       loadingText.textContent = 'Playing your love story…';
     });
@@ -1174,7 +1262,7 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
   /* =========================================================
      MODULE: Countdown Timer
   ========================================================== */
-  const WEDDING_DATE = new Date('2026-06-23T18:30:00');
+  const WEDDING_DATE = new Date('2026-09-13T18:30:00');
   function updateCountdown(){
     const now = new Date();
     let diff = WEDDING_DATE - now;
@@ -1201,8 +1289,8 @@ button:focus-visible, a:focus-visible{ outline: 2px solid var(--gold-light); out
   });
 
   document.getElementById('btn-calendar').addEventListener('click', function(){
-    const start = '20260623T183000';
-    const end   = '20260623T213000';
+    const start = '20260913T183000';
+    const end   = '20260913T213000';
     const details = encodeURIComponent('Wedding of Archana & Balan');
     const location = encodeURIComponent('AGS Party Hall, Santhosapuram, Medavakkam, Chennai');
     const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Archana & Balan Wedding')}&dates=${start}/${end}&details=${details}&location=${location}`;
